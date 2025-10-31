@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:14-alpine
+    container_name: mgnrega_postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mgnrega_dashboard
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - mgnrega_network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: mgnrega_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - mgnrega_network
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    container_name: mgnrega_backend
+    ports:
+      - "4000:4000"
+    environment:
+      DATABASE_URL: postgresql://postgres:password@postgres:5432/mgnrega_dashboard
+      REDIS_URL: redis://redis:6379
+      PORT: 4000
+      NODE_ENV: production
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - mgnrega_network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000
+    container_name: mgnrega_frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    depends_on:
+      - backend
+    networks:
+      - mgnrega_network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  mgnrega_network:
+    driver: bridge
